@@ -24,7 +24,7 @@ const beamstop: AppBeamstop = {
   clearance: 0,
 };
 
-function beamline(angleDeg: number): AppBeamline {
+function beamline(): AppBeamline {
   return {
     wavelengthLimits: { min: unit(0.05, "nm"), max: unit(0.2, "nm") },
     cameraLimits: {
@@ -33,7 +33,6 @@ function beamline(angleDeg: number): AppBeamline {
       step: unit(0.5, "m"),
     },
     wavelength: unit(0.1, "nm"),
-    angle: unit(angleDeg, "deg"),
     cameraLength: 1,
   };
 }
@@ -54,7 +53,7 @@ function qrange(threshold: number, nBins = 100) {
   const coverage = computeAzimuthalCoverage(detector, withClearance);
   return {
     coverage,
-    ...computeQrange(coverage, beamline(0), linear(nBins), threshold),
+    ...computeQrange(coverage, beamline(), linear(nBins), threshold),
   };
 }
 
@@ -65,13 +64,6 @@ test("computeQrange spans the nearest to the furthest live pixel", () => {
   expect(
     visibleQRange!.max / qAt(coverage.radialExtent!.max, 1, 0.1e-9),
   ).toBeCloseTo(1, 6);
-});
-
-test("computeQrange does not depend on the beamline angle", () => {
-  const coverage = computeAzimuthalCoverage(detector, beamstop);
-  const a = computeQrange(coverage, beamline(0), linear(100), 0);
-  const b = computeQrange(coverage, beamline(137), linear(100), 0);
-  expect(a.visibleQRange).toEqual(b.visibleQRange);
 });
 
 test("computeQrange with full coverage stops at the inscribed circle", () => {
@@ -105,7 +97,7 @@ test("computeQrange's full q-range contains the visible q-range", () => {
 
 test("computeQrange returns no range without a wavelength", () => {
   const coverage = computeAzimuthalCoverage(detector, beamstop);
-  const noWavelength = { ...beamline(0), wavelength: unit(NaN, "nm") };
+  const noWavelength = { ...beamline(), wavelength: unit(NaN, "nm") };
   const { visibleQRange, bins } = computeQrange(
     coverage,
     noWavelength,
@@ -122,7 +114,7 @@ test("computeQrange returns no range when the beam centre is unset", () => {
     centre: { x: null, y: null },
   });
   expect(
-    computeQrange(coverage, beamline(0), linear(10), 0).visibleQRange,
+    computeQrange(coverage, beamline(), linear(10), 0).visibleQRange,
   ).toBeNull();
 });
 

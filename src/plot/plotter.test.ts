@@ -26,7 +26,6 @@ const beamline: AppBeamline = {
   wavelengthLimits: { min: unit(0.05, "nm"), max: unit(0.2, "nm") },
   cameraLimits: { min: unit(1, "m"), max: unit(10, "m"), step: unit(0.5, "m") },
   wavelength: unit(0.1, "nm"),
-  angle: unit(0, "deg"),
   cameraLength: 1,
 };
 
