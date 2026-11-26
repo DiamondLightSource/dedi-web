@@ -1,6 +1,10 @@
 import { expect, test } from "vitest";
 import { unit } from "mathjs";
-import { computeQrange } from "./qrange";
+import {
+  AzimuthalCoverage,
+  computeAzimuthalCoverage,
+  computeQrange,
+} from "./qrange";
 import { calculateQValue } from "./qvalue";
 import { createInternalDetector } from "../presets/presetManager";
 import { AppBeamline, AppBeamstop } from "../utils/types";
@@ -79,4 +83,84 @@ test("computeQrange's full q-range contains the visible q-range", () => {
     beamline(0),
   );
   expect(fullQRange!.containsRange(visibleQRange!)).toBe(true);
+});
+
+/** Fraction of azimuths whose accessible intervals contain radius r. */
+const fractionAt = (coverage: AzimuthalCoverage, r: number) =>
+  coverage.intervals.filter((list) => list.some((i) => i.containsValue(r)))
+    .length / coverage.nPhi;
+
+test("computeAzimuthalCoverage spans the clearance edge to the far corner", () => {
+  // Clearance 10 px: 1 mm along x, 2 mm along y. Corners are 50√2 mm away.
+  const withClearance: AppBeamstop = { ...beamstop, clearance: 10 };
+  const { radialExtent } = computeAzimuthalCoverage(detector, withClearance);
+  expect(radialExtent!.min / 0.001).toBeCloseTo(1, 4);
+  expect(radialExtent!.max / Math.hypot(0.05, 0.05)).toBeCloseTo(1, 2);
+});
+
+test("computeAzimuthalCoverage covers full rings inside the inscribed circle", () => {
+  const coverage = computeAzimuthalCoverage(detector, beamstop);
+  expect(fractionAt(coverage, 0.03)).toBe(1);
+});
+
+test("computeAzimuthalCoverage covers partial rings beyond the detector edge", () => {
+  // Beyond the 50 mm half-width, four arcs of 2·acos(h/r) fall off the detector.
+  const coverage = computeAzimuthalCoverage(detector, beamstop);
+  const expected = 1 - (4 / Math.PI) * Math.acos(0.05 / 0.06);
+  expect(Math.abs(fractionAt(coverage, 0.06) - expected)).toBeLessThan(
+    2 / coverage.nPhi,
+  );
+});
+
+test("computeAzimuthalCoverage does not depend on which side the beam is", () => {
+  const left = computeAzimuthalCoverage(detector, {
+    ...beamstop,
+    centre: { x: 300, y: 250 },
+  });
+  const right = computeAzimuthalCoverage(detector, {
+    ...beamstop,
+    centre: { x: 700, y: 250 },
+  });
+  expect(left.radialExtent!.min).toBeCloseTo(right.radialExtent!.min, 6);
+  expect(left.radialExtent!.max).toBeCloseTo(right.radialExtent!.max, 6);
+  for (const r of [0.01, 0.03, 0.05, 0.07]) {
+    expect(Math.abs(fractionAt(left, r) - fractionAt(right, r))).toBeLessThan(
+      2 / left.nPhi,
+    );
+  }
+});
+
+test("computeAzimuthalCoverage removes a module gap from each ring", () => {
+  // Two modules side by side with a 10 px (1 mm) gap from x = 49.5 to 50.5 mm.
+  // With the beam at x = 30 mm the gap is d = 19.5 mm away and w = 1 mm wide,
+  // so a ring of radius r loses two arcs of acos(d/r) − acos((d+w)/r).
+  const masked = createInternalDetector({
+    resolution: { width: 1000, height: 500 },
+    pixelSize: { width: 0.1, height: 0.2 },
+    mask: {
+      horizontalModules: 2,
+      verticalModules: 1,
+      horizontalGap: 10,
+      verticalGap: 0,
+    },
+  });
+  const coverage = computeAzimuthalCoverage(masked, {
+    ...beamstop,
+    centre: { x: 300, y: 250 },
+  });
+  const r = 0.025;
+  const lost = Math.acos(0.0195 / r) - Math.acos(0.0205 / r);
+  const expected = 1 - (2 * lost) / (2 * Math.PI);
+  expect(Math.abs(fractionAt(coverage, r) - expected)).toBeLessThan(
+    2 / coverage.nPhi,
+  );
+});
+
+test("computeAzimuthalCoverage is empty without a beam centre", () => {
+  const coverage = computeAzimuthalCoverage(detector, {
+    ...beamstop,
+    centre: { x: null, y: null },
+  });
+  expect(coverage.radialExtent).toBeNull();
+  expect(coverage.intervals).toEqual([]);
 });

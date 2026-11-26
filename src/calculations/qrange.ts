@@ -192,6 +192,166 @@ export function computeQrange(
 }
 
 /**
+ * The accessible detector area around the beam centre, sampled azimuthally.
+ * Purely geometric: radii are in metres from the beam centre, so the result
+ * does not depend on camera length or wavelength.
+ */
+export interface AzimuthalCoverage {
+  /** Number of azimuthal samples, evenly spaced over 2π. */
+  nPhi: number;
+  /** Accessible radial intervals for each azimuth, sorted ascending. */
+  intervals: NumericRange[][];
+  /** Smallest and largest accessible radius over all azimuths, or null. */
+  radialExtent: NumericRange | null;
+  pixelSizeX: number;
+  pixelSizeY: number;
+}
+
+const MIN_AZIMUTHS = 720;
+const MAX_AZIMUTHS = 4096;
+
+/**
+ * Casts a ray from the beam centre at each of `nPhi` azimuths and records the
+ * radial intervals that land on live pixels: inside the detector and the
+ * camera tube, outside the beamstop clearance, and not in a module gap or
+ * missing module.
+ *
+ * The number of azimuths is chosen so that the arc between neighbouring rays
+ * at the furthest detector corner is no wider than the narrowest module gap.
+ */
+export function computeAzimuthalCoverage(
+  detector: AppDetector,
+  beamstop: AppBeamstop,
+  cameraTube?: AppCircularDevice,
+): AzimuthalCoverage {
+  const pixelSizeX = detector.pixelSize.width.toSI().toNumber();
+  const pixelSizeY = detector.pixelSize.height.toSI().toNumber();
+  const centre = pixelPosition(beamstop.centre, detector).toSI().toVector2();
+  const width = detector.resolution.width * pixelSizeX;
+  const height = detector.resolution.height * pixelSizeY;
+
+  if (!Number.isFinite(centre.x) || !Number.isFinite(centre.y)) {
+    return {
+      nPhi: 0,
+      intervals: [],
+      radialExtent: null,
+      pixelSizeX,
+      pixelSizeY,
+    };
+  }
+
+  // The clearance is given in pixels, so it is elliptical for non-square pixels.
+  const beamstopRadius = beamstop.diameter.toSI().toNumber() / 2;
+  const clearancePx = beamstop.clearance ?? 0;
+  const clearanceX = beamstopRadius + clearancePx * pixelSizeX;
+  const clearanceY = beamstopRadius + clearancePx * pixelSizeY;
+
+  let tube: { centre: Vector2; radius: number } | null = null;
+  if (cameraTube && cameraTube.diameter.toSI().toNumber() !== 0) {
+    tube = {
+      centre: pixelPosition(cameraTube.centre, detector).toSI().toVector2(),
+      radius: cameraTube.diameter.toSI().toNumber() / 2,
+    };
+  }
+
+  const deadZones = computeDeadZones(detector, pixelSizeX, pixelSizeY);
+  const nPhi = azimuthCount(detector, centre, width, height);
+
+  const detectorTopLeft = new Vector2(0, height);
+  const detectorDimensions = new Vector2(width, height);
+  const intervals: NumericRange[][] = [];
+  let rMin = Infinity;
+  let rMax = -Infinity;
+
+  for (let k = 0; k < nPhi; k++) {
+    const phi = ((k + 0.5) * 2 * Math.PI) / nPhi;
+    // Unit direction, so the ray parameter is the radius from the beam centre.
+    const ray = new Ray(new Vector2(Math.cos(phi), Math.sin(phi)), centre);
+
+    let range = ray.getRectangleIntersectionRange(
+      detectorTopLeft,
+      detectorDimensions,
+    );
+    if (range && tube) {
+      range = range.intersect(
+        ray.getCircleIntersectionRange(tube.radius, tube.centre),
+      );
+    }
+    if (!range) {
+      intervals.push([]);
+      continue;
+    }
+
+    const blocked = [
+      new NumericRange(0, ellipseRadius(clearanceX, clearanceY, phi)),
+      ...deadZones
+        .map(({ topLeft, dimensions }) =>
+          ray.getRectangleIntersectionRange(topLeft, dimensions),
+        )
+        .filter((r): r is NumericRange => r !== null),
+    ];
+    const accessible = subtractIntervals(range, blocked).filter(
+      (r) => r.max > r.min,
+    );
+    intervals.push(accessible);
+    if (accessible.length > 0) {
+      rMin = Math.min(rMin, accessible[0].min);
+      rMax = Math.max(rMax, accessible[accessible.length - 1].max);
+    }
+  }
+
+  return {
+    nPhi,
+    intervals,
+    radialExtent: rMin <= rMax ? new NumericRange(rMin, rMax) : null,
+    pixelSizeX,
+    pixelSizeY,
+  };
+}
+
+/**
+ * Number of azimuths needed so that, at the furthest detector corner, the arc
+ * between neighbouring rays is no wider than the narrowest module gap (or one
+ * pixel when there is no mask).
+ */
+function azimuthCount(
+  detector: AppDetector,
+  centre: Vector2,
+  width: number,
+  height: number,
+): number {
+  const pixelSizeX = detector.pixelSize.width.toSI().toNumber();
+  const pixelSizeY = detector.pixelSize.height.toSI().toNumber();
+  const farthest = Math.max(
+    ...[
+      [0, 0],
+      [width, 0],
+      [0, height],
+      [width, height],
+    ].map(([x, y]) => Math.hypot(x - centre.x, y - centre.y)),
+  );
+  const features = detector.mask
+    ? [
+        detector.mask.horizontalGap * pixelSizeX,
+        detector.mask.verticalGap * pixelSizeY,
+      ].filter((g) => g > 0)
+    : [];
+  const finest =
+    features.length > 0
+      ? Math.min(...features)
+      : Math.min(pixelSizeX, pixelSizeY);
+  const n = Math.ceil((2 * Math.PI * farthest) / finest);
+  if (!Number.isFinite(n)) return MIN_AZIMUTHS;
+  return Math.min(MAX_AZIMUTHS, Math.max(MIN_AZIMUTHS, n));
+}
+
+/** Radius of an axis-aligned ellipse with semi-axes (a, b) at angle phi. */
+function ellipseRadius(a: number, b: number, phi: number): number {
+  if (a <= 0 || b <= 0) return 0;
+  return 1 / Math.hypot(Math.cos(phi) / a, Math.sin(phi) / b);
+}
+
+/**
  * Converts beamline/beamstop/detector app values into SI units ready for
  * the q-range calculation.
  */
