@@ -92,9 +92,10 @@ export interface PlotRectangle {
   lowerBound: Vector3;
 }
 
-export interface PlotRange {
-  start: Vector3;
-  end: Vector3;
+/** A pair of rings around the beam centre, e.g. the ends of a q-range. */
+export interface PlotAnnulus {
+  inner: PlotEllipse;
+  outer: PlotEllipse;
 }
 
 export interface PlotCalibrant {

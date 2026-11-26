@@ -1,8 +1,12 @@
 import { expect, test } from "vitest";
 import { unit } from "mathjs";
-import { Vector2 } from "three";
 import { createPlots } from "./plotter";
-import { calculateQValue } from "../calculations/qvalue";
+import {
+  calculateDistanceFromQValue,
+  calculateQValue,
+} from "../calculations/qvalue";
+import NumericRange from "../calculations/numericRange";
+import UnitRange from "../calculations/unitRange";
 import { PlotAxes } from "./plotStore";
 import { createInternalDetector } from "../presets/presetManager";
 import { AppBeamline, AppBeamstop, Calibrant } from "../utils/types";
@@ -31,7 +35,8 @@ function plots(
   {
     calibrant = { d: [] } as Calibrant,
     beamlineConfig = beamline,
-    maxPoint = new Vector2(0.1, 0.05),
+    radialRange = new NumericRange(0.01, 0.05) as NumericRange | null,
+    requestedRange = null as UnitRange | null,
   } = {},
 ) {
   return createPlots(
@@ -39,9 +44,8 @@ function plots(
     detector,
     beamlineConfig,
     calibrant,
-    new Vector2(0.05, 0.05),
-    maxPoint,
-    null,
+    radialRange,
+    requestedRange,
     axes,
   );
 }
@@ -68,11 +72,34 @@ test("millimetre axes scale x and y by their own pixel sizes", () => {
   expect(plotBeamstop.centre.y).toBeCloseTo(50);
 });
 
-test("pixel axes convert the visible range end points back to pixels", () => {
+test("pixel axes draw the visible range rings with each axis's pixel size", () => {
+  // 10 mm = 100 px along x; 50 mm = 250 px along y
   const { plotVisibleRange } = plots(PlotAxes.pixel);
-  expect(plotVisibleRange.start.x).toBeCloseTo(500);
-  expect(plotVisibleRange.start.y).toBeCloseTo(250);
-  expect(plotVisibleRange.end.x).toBeCloseTo(1000);
+  const { inner, outer } = plotVisibleRange;
+  expect(inner.endPointX.x - inner.centre.x).toBeCloseTo(100);
+  expect(outer.endPointY.y - outer.centre.y).toBeCloseTo(250);
+});
+
+test("requested range rings sit at the detector radius of each q", () => {
+  const q = (r: number) => unit(calculateQValue(r, 1, 0.1e-9)!, "m^-1");
+  const { plotRequestedRange } = plots(PlotAxes.millimetre, {
+    requestedRange: new UnitRange(q(0.02), q(0.04)),
+  });
+  const { inner, outer } = plotRequestedRange;
+  expect(inner.endPointX.x - inner.centre.x).toBeCloseTo(20);
+  expect(outer.endPointX.x - outer.centre.x).toBeCloseTo(40);
+});
+
+test("requested q beyond 2θ = 90° gives a ring that is not drawn", () => {
+  // λ = 0.1 nm: 2θ = 90° at q = 4π·sin(45°)/λ ≈ 88.9 nm⁻¹
+  const beyond = unit(100, "nm^-1");
+  const { plotRequestedRange } = plots(PlotAxes.millimetre, {
+    requestedRange: new UnitRange(beyond, beyond),
+  });
+  expect(
+    calculateDistanceFromQValue(beyond.toSI().toNumber(), 1, 0.1e-9),
+  ).toBeNull();
+  expect(plotRequestedRange.outer.endPointX.x).toBeNaN();
 });
 
 test("clearance extends the beamstop radius by its pixel count on each axis", () => {
@@ -109,24 +136,15 @@ test("q axes put the beam centre at the origin", () => {
   expect(plotBeamstop.centre.y).toBeCloseTo(0);
 });
 
-test("q axes give the exact q at wide angles", () => {
-  // Visible range ends at the +x edge, 50 mm from the beam centre
+test("q axes give the exact q of the visible range rings at wide angles", () => {
+  // Outer ring at r = 50 mm
   const { plotVisibleRange } = plots(PlotAxes.reciprocal, {
     beamlineConfig: wideAngle,
   });
-  expect(plotVisibleRange.end.x / qNm(0.05, 0.05, 0.1e-9)).toBeCloseTo(1, 6);
-  expect(plotVisibleRange.end.y).toBeCloseTo(0);
-});
-
-test("q axes keep a point's direction from the beam centre", () => {
-  // 30 mm right and 40 mm down from the centre: r = 50 mm, direction (0.6, 0.8)
-  const { plotVisibleRange } = plots(PlotAxes.reciprocal, {
-    beamlineConfig: wideAngle,
-    maxPoint: new Vector2(0.08, 0.09),
-  });
+  const { outer } = plotVisibleRange;
   const q = qNm(0.05, 0.05, 0.1e-9);
-  expect(plotVisibleRange.end.x / (0.6 * q)).toBeCloseTo(1, 6);
-  expect(plotVisibleRange.end.y / (0.8 * q)).toBeCloseTo(1, 6);
+  expect((outer.endPointX.x - outer.centre.x) / q).toBeCloseTo(1, 6);
+  expect((outer.endPointY.y - outer.centre.y) / q).toBeCloseTo(1, 6);
 });
 
 test("on q axes, calibrant ring radii are proportional to q", () => {
