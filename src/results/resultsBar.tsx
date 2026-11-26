@@ -26,6 +26,7 @@ import BinningControls from "./binningControls";
 import { BinMode } from "../calculations/qbinning";
 import { DiagramBin, RangeDiagram } from "./rangeDiagram";
 import { QBin } from "../calculations/qbinning";
+import { QResolution } from "../calculations/qrange";
 import { useMemo } from "react";
 import RangeTable from "./rangeTable";
 import { ScatteringOptions } from "./scatteringQuantities";
@@ -180,6 +181,8 @@ interface ResultsBarProps {
   visibleQRange: NumericRange | null;
   /** Azimuthally integrated q bins, m⁻¹. */
   bins: QBin[];
+  /** Bin and pixel q widths at each end of the visible range, m⁻¹. */
+  resolution: { min: QResolution; max: QResolution } | null;
   /** Bin count used when the user leaves it empty. */
   defaultBins: number;
   config: ResultsConfig;
@@ -189,6 +192,7 @@ interface ResultsBarProps {
 export default function ResultsBar({
   visibleQRange,
   bins,
+  resolution,
   defaultBins,
   config,
   updateConfig,
@@ -241,6 +245,7 @@ export default function ResultsBar({
       {/* Range Table */}
       <RangeTable
         qRange={visibleQRangeUnits}
+        resolution={resolution}
         config={config}
         updateConfig={updateConfig}
       />

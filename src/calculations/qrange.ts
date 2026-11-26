@@ -10,8 +10,22 @@ import {
 import NumericRange from "./numericRange";
 import { formatLogMessage } from "../utils/units";
 import { pixelPosition } from "./pixels";
-import { BinningOptions, QBin, binCoverage, makeBinEdges } from "./qbinning";
+import {
+  BinningOptions,
+  QBin,
+  binCoverage,
+  makeBinEdges,
+  pixelDeltaQ,
+} from "./qbinning";
 import { calculateDistanceFromQValue, calculateQValue } from "./qvalue";
+
+/** q resolution at one end of the visible range, m⁻¹. */
+export interface QResolution {
+  /** Width of the bin at that end. */
+  binWidth: number;
+  /** Radial width of one pixel there. */
+  pixelWidth: number;
+}
 
 export interface QRangeResult {
   /** Detector radii (m from the beam centre) spanning the visible q-range. */
@@ -24,6 +38,8 @@ export interface QRangeResult {
   bins: QBin[];
   /** Contiguous runs of bins passing the coverage threshold, m⁻¹. */
   accessibleQRanges: NumericRange[];
+  /** Bin and pixel widths at each end of the visible range. */
+  resolution: { min: QResolution; max: QResolution } | null;
 }
 
 const emptyResult: QRangeResult = {
@@ -32,6 +48,7 @@ const emptyResult: QRangeResult = {
   fullQRange: null,
   bins: [],
   accessibleQRanges: [],
+  resolution: null,
 };
 
 /**
@@ -112,11 +129,31 @@ export function computeQrange(
       ? new NumericRange(qFullMin, qFullMax)
       : null;
 
+  const passing = bins.filter(
+    (bin) => bin.coverage > 0 && bin.coverage >= threshold,
+  );
+  const pixelSize = Math.min(coverage.pixelSizeX, coverage.pixelSizeY);
+  const resolutionAt = (bin: QBin, q: number): QResolution => ({
+    binWidth: bin.qMax - bin.qMin,
+    pixelWidth: pixelDeltaQ(q, L, lambda, pixelSize),
+  });
+  const resolution = {
+    min: resolutionAt(passing[0], visibleQRange.min),
+    max: resolutionAt(passing[passing.length - 1], visibleQRange.max),
+  };
+
   console.info(
     formatLogMessage(`Visible q range: ${visibleQRange.toString()}`),
   );
 
-  return { radialRange, visibleQRange, fullQRange, bins, accessibleQRanges };
+  return {
+    radialRange,
+    visibleQRange,
+    fullQRange,
+    bins,
+    accessibleQRanges,
+    resolution,
+  };
 }
 
 /**

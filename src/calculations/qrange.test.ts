@@ -6,7 +6,7 @@ import {
   computeQrange,
 } from "./qrange";
 import { calculateQValue } from "./qvalue";
-import { BinMode } from "./qbinning";
+import { BinMode, pixelDeltaQ } from "./qbinning";
 import { createInternalDetector } from "../presets/presetManager";
 import { AppBeamline, AppBeamstop } from "../utils/types";
 
@@ -93,6 +93,16 @@ test("computeQrange gives the full q-range across the camera and wavelength limi
 test("computeQrange's full q-range contains the visible q-range", () => {
   const { fullQRange, visibleQRange } = qrange(0);
   expect(fullQRange!.containsRange(visibleQRange!)).toBe(true);
+});
+
+test("computeQrange reports bin and pixel widths at each end", () => {
+  const { resolution, visibleQRange, coverage } = qrange(0, 100);
+  const qLo = qAt(coverage.radialExtent!.min, 1, 0.1e-9);
+  const qHi = qAt(coverage.radialExtent!.max, 1, 0.1e-9);
+  expect(resolution!.min.binWidth / ((qHi - qLo) / 100)).toBeCloseTo(1, 6);
+  expect(resolution!.max.pixelWidth).toBeCloseTo(
+    pixelDeltaQ(visibleQRange!.max, 1, 0.1e-9, 0.1e-3),
+  );
 });
 
 test("computeQrange returns no range without a wavelength", () => {

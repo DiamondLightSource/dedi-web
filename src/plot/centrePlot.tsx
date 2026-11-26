@@ -132,7 +132,7 @@ export default function CentrePlot(): React.JSX.Element {
     ],
   );
 
-  const { visibleQRange, bins, radialRange } = useMemo(() => {
+  const { visibleQRange, bins, radialRange, resolution } = useMemo(() => {
     console.info(formatLogMessage("Calculating Q range"));
     return computeQrange(
       coverage,
@@ -445,6 +445,7 @@ export default function CentrePlot(): React.JSX.Element {
       <ResultsBar
         visibleQRange={visibleQRange}
         bins={bins}
+        resolution={resolution}
         defaultBins={defaultBins}
         config={resultsConfig}
         updateConfig={updateResultsConfig}
