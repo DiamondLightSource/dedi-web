@@ -43,7 +43,7 @@ export default function BinningControls({
 }): React.JSX.Element {
   const isWidth = config.binMode === BinMode.width;
   return (
-    <Card variant="outlined" sx={{ p: 0, overflow: "hidden", height: "100%" }}>
+    <Card variant="outlined" sx={{ p: 0, overflow: "hidden" }}>
       <Box
         sx={{
           px: 2,

@@ -23,7 +23,8 @@ import { useBeamlineConfigStore } from "../data-entry/beamlineconfigStore";
 import { useBeamstopStore } from "../data-entry/beamstopStore";
 import { useCameraTubeStore } from "../data-entry/cameraTubeStore";
 import { useDetectorStore } from "../data-entry/detectorStore";
-import ResultsBar, { ResultsConfig } from "../results/resultsBar";
+import ResultsBar, { ResultsConfig, displayUnits } from "../results/resultsBar";
+import BinningControls from "../results/binningControls";
 import LegendBar from "./legendBar";
 import { usePlotStore } from "./plotStore";
 import { color2String, getDomain } from "./plotUtils";
@@ -440,13 +441,20 @@ export default function CentrePlot(): React.JSX.Element {
             </Box>
           </CardContent>
         </Card>
-        <LegendBar />
+        <Stack spacing={1} flexGrow={1}>
+          <LegendBar />
+          <BinningControls
+            config={resultsConfig}
+            updateConfig={updateResultsConfig}
+            defaultBins={defaultBins}
+            qUnitsLabel={displayUnits(resultsConfig.qUnits)}
+          />
+        </Stack>
       </Stack>
       <ResultsBar
         visibleQRange={visibleQRange}
         bins={bins}
         resolution={resolution}
-        defaultBins={defaultBins}
         config={resultsConfig}
         updateConfig={updateResultsConfig}
       />

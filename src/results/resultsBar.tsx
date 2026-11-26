@@ -22,7 +22,6 @@ import {
   parseNumericInput,
 } from "../utils/units";
 import { MessageDiagram } from "./MessageDiagram";
-import BinningControls from "./binningControls";
 import { BinMode } from "../calculations/qbinning";
 import { DiagramBin, RangeDiagram } from "./rangeDiagram";
 import { QBin } from "../calculations/qbinning";
@@ -161,7 +160,7 @@ function displayConversion(config: ResultsConfig): (q: number) => number {
 }
 
 // NOTE when it's outside it's not redefined on every render
-const displayUnits = (
+export const displayUnits = (
   textBoxUnits: WavelengthUnits | ReciprocalWavelengthUnits | null,
 ): string => {
   if (textBoxUnits === null) return "";
@@ -183,8 +182,6 @@ interface ResultsBarProps {
   bins: QBin[];
   /** Bin and pixel q widths at each end of the visible range, m⁻¹. */
   resolution: { min: QResolution; max: QResolution } | null;
-  /** Bin count used when the user leaves it empty. */
-  defaultBins: number;
   config: ResultsConfig;
   updateConfig: (partial: Partial<ResultsConfig>) => void;
 }
@@ -193,7 +190,6 @@ export default function ResultsBar({
   visibleQRange,
   bins,
   resolution,
-  defaultBins,
   config,
   updateConfig,
 }: ResultsBarProps) {
@@ -241,29 +237,21 @@ export default function ResultsBar({
         : config.qUnits,
   );
   return (
-    <Stack spacing={1}>
-      {/* Visible range and integration settings share a row, wrapping onto
-          separate rows rather than squeezing when there is not enough width. */}
-      <Stack direction="row" flexWrap="wrap" useFlexGap spacing={1}>
-        <Box sx={{ flex: "1 1 auto" }}>
-          <RangeTable
-            qRange={visibleQRangeUnits}
-            resolution={resolution}
-            config={config}
-            updateConfig={updateConfig}
-          />
-        </Box>
-        <Box sx={{ flex: "1 1 auto" }}>
-          <BinningControls
-            config={config}
-            updateConfig={updateConfig}
-            defaultBins={defaultBins}
-            qUnitsLabel={displayUnits(config.qUnits)}
-          />
-        </Box>
-      </Stack>
-      {/* Requested Range + Diagram, full width */}
-      <Card variant="outlined" sx={{ p: 0, overflow: "hidden" }}>
+    <Stack direction={{ md: "column", lg: "row" }} spacing={1}>
+      {/* Range Table, kept at its natural width so it is never squeezed */}
+      <Box sx={{ flexShrink: 0 }}>
+        <RangeTable
+          qRange={visibleQRangeUnits}
+          resolution={resolution}
+          config={config}
+          updateConfig={updateConfig}
+        />
+      </Box>
+      {/* Requested Range + Diagram */}
+      <Card
+        variant="outlined"
+        sx={{ p: 0, overflow: "hidden", flexGrow: 1, minWidth: 0 }}
+      >
         <Box
           sx={{
             px: 2,
