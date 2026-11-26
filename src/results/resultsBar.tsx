@@ -12,6 +12,7 @@ import {
 } from "@mui/material";
 import Radio from "@mui/material/Radio";
 import RadioGroup from "@mui/material/RadioGroup";
+import { unit } from "mathjs";
 import NumericRange from "../calculations/numericRange";
 import UnitRange from "../calculations/unitRange";
 import {
@@ -23,7 +24,9 @@ import {
 import { MessageDiagram } from "./MessageDiagram";
 import BinningControls from "./binningControls";
 import { BinMode } from "../calculations/qbinning";
-import { RangeDiagram } from "./rangeDiagram";
+import { DiagramBin, RangeDiagram } from "./rangeDiagram";
+import { QBin } from "../calculations/qbinning";
+import { useMemo } from "react";
 import RangeTable from "./rangeTable";
 import { ScatteringOptions } from "./scatteringQuantities";
 import { convertFromQtoD, convertFromQToS } from "./scatteringQuantities";
@@ -138,6 +141,24 @@ function RangeFormControl({
   );
 }
 
+/**
+ * Converts q in m⁻¹ to the displayed quantity (q, s or d) in its display units.
+ */
+function displayConversion(config: ResultsConfig): (q: number) => number {
+  if (config.requested === ScatteringOptions.d) {
+    const perMetre = unit(1, "m").toNumber(config.dUnits as string);
+    return (q) => ((2 * Math.PI) / q) * perMetre;
+  }
+  const perInverseMetre = unit(1, "m^-1").toNumber(
+    (config.requested === ScatteringOptions.s
+      ? config.sUnits
+      : config.qUnits) as string,
+  );
+  const scale =
+    config.requested === ScatteringOptions.s ? 1 / (2 * Math.PI) : 1;
+  return (q) => q * scale * perInverseMetre;
+}
+
 // NOTE when it's outside it's not redefined on every render
 const displayUnits = (
   textBoxUnits: WavelengthUnits | ReciprocalWavelengthUnits | null,
@@ -157,7 +178,8 @@ const displayUnits = (
 
 interface ResultsBarProps {
   visibleQRange: NumericRange | null;
-  accessibleQRanges: NumericRange[];
+  /** Azimuthally integrated q bins, m⁻¹. */
+  bins: QBin[];
   /** Bin count used when the user leaves it empty. */
   defaultBins: number;
   config: ResultsConfig;
@@ -166,7 +188,7 @@ interface ResultsBarProps {
 
 export default function ResultsBar({
   visibleQRange,
-  accessibleQRanges,
+  bins,
   defaultBins,
   config,
   updateConfig,
@@ -176,17 +198,19 @@ export default function ResultsBar({
     "m^-1",
   ).to(ReciprocalWavelengthUnits.nanometres);
 
-  // Convert accessible sub-ranges to the same unit space as diagramVisible
-  // so dead zone positions align correctly on the diagram.
-  const diagramAccessible = accessibleQRanges
-    .map((r) => UnitRange.fromNumericRange(r, "m^-1"))
-    .map((r) => {
-      if (config.requested === ScatteringOptions.d)
-        return r.apply(convertFromQtoD).to(config.dUnits as string);
-      if (config.requested === ScatteringOptions.s)
-        return r.apply(convertFromQToS).to(config.sUnits as string);
-      return r.to(config.qUnits as string);
-    });
+  // Convert the bins to the displayed quantity and units. A scale factor is
+  // used rather than mathjs units, as there can be thousands of bins.
+  const diagramBins = useMemo((): DiagramBin[] => {
+    const toDisplay = displayConversion(config);
+    return bins.map((bin) => ({
+      start: toDisplay(bin.qMin),
+      end: toDisplay(bin.qMax),
+      coverage: bin.coverage,
+      pixelCount: bin.pixelCount,
+      subPixel: bin.subPixel,
+    }));
+  }, [bins, config]);
+  const hasSubPixelBins = bins.some((bin) => bin.subPixel);
 
   const requestedRange =
     config.requestedMax != null && config.requestedMin != null
@@ -205,6 +229,13 @@ export default function ResultsBar({
     getVisibilitySettings(visibleQRangeUnits, requestedRange, config);
 
   const units = displayUnits(textBoxUnits);
+  const diagramUnits = displayUnits(
+    config.requested === ScatteringOptions.d
+      ? config.dUnits
+      : config.requested === ScatteringOptions.s
+        ? config.sUnits
+        : config.qUnits,
+  );
   return (
     <Stack direction={{ md: "column", lg: "row" }} spacing={1}>
       {/* Range Table */}
@@ -295,12 +326,23 @@ export default function ResultsBar({
                 width: "100%",
               }}
             >
-              {diagramVisible && diagramRequested ? (
-                <RangeDiagram
-                  visibleRange={diagramVisible satisfies UnitRange}
-                  requestedRange={diagramRequested}
-                  accessibleRanges={diagramAccessible}
-                />
+              {diagramBins.length > 0 ? (
+                <>
+                  <RangeDiagram
+                    bins={diagramBins}
+                    visibleRange={diagramVisible}
+                    requestedRange={diagramRequested}
+                    threshold={config.coverageThreshold}
+                    logScale={config.binMode === BinMode.log}
+                    unitLabel={diagramUnits}
+                  />
+                  <Typography variant="caption" color="text.secondary">
+                    Bar height: fraction of each q bin&apos;s ring on live
+                    pixels.
+                    {hasSubPixelBins &&
+                      " Hatched bins are narrower than one pixel (oversampled)."}
+                  </Typography>
+                </>
               ) : (
                 <MessageDiagram message="No solution" />
               )}
