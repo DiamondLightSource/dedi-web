@@ -14,7 +14,11 @@ import {
   computeAzimuthalCoverage,
   computeQrange,
 } from "../calculations/qrange";
-import { BinMode, defaultBinCount } from "../calculations/qbinning";
+import {
+  BinMode,
+  BinningOptions,
+  defaultBinCount,
+} from "../calculations/qbinning";
 import { useBeamlineConfigStore } from "../data-entry/beamlineconfigStore";
 import { useBeamstopStore } from "../data-entry/beamstopStore";
 import { useCameraTubeStore } from "../data-entry/cameraTubeStore";
@@ -72,6 +76,10 @@ export default function CentrePlot(): React.JSX.Element {
     dUnits: WavelengthUnits.nanometres,
     requestedMin: null,
     requestedMax: null,
+    binMode: BinMode.linear,
+    nBins: null,
+    binWidth: null,
+    coverageThreshold: 0,
   });
   const updateResultsConfig = useCallback(
     (partial: Partial<ResultsConfig>) =>
@@ -104,19 +112,35 @@ export default function CentrePlot(): React.JSX.Element {
     [detector, beamstop, cameraTube],
   );
 
+  const defaultBins = useMemo(() => defaultBinCount(coverage), [coverage]);
+
+  const binning = useMemo<BinningOptions>(
+    () => ({
+      mode: resultsConfig.binMode,
+      nBins: resultsConfig.nBins ?? defaultBins,
+      binWidth:
+        resultsConfig.binWidth != null
+          ? unit(resultsConfig.binWidth, resultsConfig.qUnits).toNumber("m^-1")
+          : NaN,
+    }),
+    [
+      resultsConfig.binMode,
+      resultsConfig.nBins,
+      resultsConfig.binWidth,
+      resultsConfig.qUnits,
+      defaultBins,
+    ],
+  );
+
   const { visibleQRange, accessibleQRanges, radialRange } = useMemo(() => {
     console.info(formatLogMessage("Calculating Q range"));
     return computeQrange(
       coverage,
       beamlineConfig,
-      {
-        mode: BinMode.linear,
-        nBins: defaultBinCount(coverage),
-        binWidth: 0,
-      },
-      0,
+      binning,
+      resultsConfig.coverageThreshold,
     );
-  }, [coverage, beamlineConfig]);
+  }, [coverage, beamlineConfig, binning, resultsConfig.coverageThreshold]);
 
   const {
     plotBeamstop,
@@ -421,6 +445,7 @@ export default function CentrePlot(): React.JSX.Element {
       <ResultsBar
         visibleQRange={visibleQRange}
         accessibleQRanges={accessibleQRanges}
+        defaultBins={defaultBins}
         config={resultsConfig}
         updateConfig={updateResultsConfig}
       />

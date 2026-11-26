@@ -21,6 +21,8 @@ import {
   parseNumericInput,
 } from "../utils/units";
 import { MessageDiagram } from "./MessageDiagram";
+import BinningControls from "./binningControls";
+import { BinMode } from "../calculations/qbinning";
 import { RangeDiagram } from "./rangeDiagram";
 import RangeTable from "./rangeTable";
 import { ScatteringOptions } from "./scatteringQuantities";
@@ -35,6 +37,13 @@ export interface ResultsConfig {
   dUnits: WavelengthUnits;
   requestedMin: number | null;
   requestedMax: number | null;
+  binMode: BinMode;
+  /** Number of bins for the linear and log modes; null for the default. */
+  nBins: number | null;
+  /** Bin width in `qUnits` for the width mode; null for the default. */
+  binWidth: number | null;
+  /** Minimum azimuthal coverage (0–1) for a bin to count as visible. */
+  coverageThreshold: number;
 }
 
 interface VisibilitySettings {
@@ -149,6 +158,8 @@ const displayUnits = (
 interface ResultsBarProps {
   visibleQRange: NumericRange | null;
   accessibleQRanges: NumericRange[];
+  /** Bin count used when the user leaves it empty. */
+  defaultBins: number;
   config: ResultsConfig;
   updateConfig: (partial: Partial<ResultsConfig>) => void;
 }
@@ -156,6 +167,7 @@ interface ResultsBarProps {
 export default function ResultsBar({
   visibleQRange,
   accessibleQRanges,
+  defaultBins,
   config,
   updateConfig,
 }: ResultsBarProps) {
@@ -200,6 +212,12 @@ export default function ResultsBar({
         qRange={visibleQRangeUnits}
         config={config}
         updateConfig={updateConfig}
+      />
+      <BinningControls
+        config={config}
+        updateConfig={updateConfig}
+        defaultBins={defaultBins}
+        qUnitsLabel={displayUnits(config.qUnits)}
       />
       {/* Requested Range + Diagram */}
       <Card variant="outlined" sx={{ p: 0, overflow: "hidden", flexGrow: 2 }}>
