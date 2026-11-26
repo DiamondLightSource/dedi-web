@@ -241,22 +241,29 @@ export default function ResultsBar({
         : config.qUnits,
   );
   return (
-    <Stack direction={{ md: "column", lg: "row" }} spacing={1}>
-      {/* Range Table */}
-      <RangeTable
-        qRange={visibleQRangeUnits}
-        resolution={resolution}
-        config={config}
-        updateConfig={updateConfig}
-      />
-      <BinningControls
-        config={config}
-        updateConfig={updateConfig}
-        defaultBins={defaultBins}
-        qUnitsLabel={displayUnits(config.qUnits)}
-      />
-      {/* Requested Range + Diagram */}
-      <Card variant="outlined" sx={{ p: 0, overflow: "hidden", flexGrow: 2 }}>
+    <Stack spacing={1}>
+      {/* Visible range and integration settings share a row, wrapping onto
+          separate rows rather than squeezing when there is not enough width. */}
+      <Stack direction="row" flexWrap="wrap" useFlexGap spacing={1}>
+        <Box sx={{ flex: "1 1 auto" }}>
+          <RangeTable
+            qRange={visibleQRangeUnits}
+            resolution={resolution}
+            config={config}
+            updateConfig={updateConfig}
+          />
+        </Box>
+        <Box sx={{ flex: "1 1 auto" }}>
+          <BinningControls
+            config={config}
+            updateConfig={updateConfig}
+            defaultBins={defaultBins}
+            qUnitsLabel={displayUnits(config.qUnits)}
+          />
+        </Box>
+      </Stack>
+      {/* Requested Range + Diagram, full width */}
+      <Card variant="outlined" sx={{ p: 0, overflow: "hidden" }}>
         <Box
           sx={{
             px: 2,
@@ -276,7 +283,7 @@ export default function ResultsBar({
             spacing={2}
             alignItems="center"
           >
-            <Stack direction={"column"} spacing={1}>
+            <Stack direction={"column"} spacing={1} sx={{ flexShrink: 0 }}>
               <RangeFormControl config={config} updateConfig={updateConfig} />
               <TextField
                 type="number"
@@ -329,6 +336,7 @@ export default function ResultsBar({
                 alignItems: "center",
                 justifyContent: "center",
                 width: "100%",
+                minWidth: 0,
               }}
             >
               {diagramBins.length > 0 ? (
