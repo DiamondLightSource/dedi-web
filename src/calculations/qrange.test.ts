@@ -6,6 +6,7 @@ import {
   computeQrange,
 } from "./qrange";
 import { calculateQValue } from "./qvalue";
+import { BinMode } from "./qbinning";
 import { createInternalDetector } from "../presets/presetManager";
 import { AppBeamline, AppBeamstop } from "../utils/types";
 
@@ -41,48 +42,88 @@ function beamline(angleDeg: number): AppBeamline {
 const qAt = (r: number, L: number, lambda: number) =>
   calculateQValue(r, L, lambda)!;
 
-test("computeQrange runs without any global pixel units registered", () => {
-  expect(() => computeQrange(detector, beamstop, beamline(0))).not.toThrow();
+const linear = (nBins: number) => ({
+  mode: BinMode.linear,
+  nBins,
+  binWidth: 0,
 });
 
-test("computeQrange gives the visible q-range along +x", () => {
-  // Beam centre at x = 50 mm; the +x edge is at 100 mm → r from 0 to 50 mm.
-  const { visibleQRange } = computeQrange(detector, beamstop, beamline(0));
-  expect(visibleQRange?.min).toBeCloseTo(0);
-  expect(visibleQRange!.max / qAt(0.05, 1, 0.1e-9)).toBeCloseTo(1, 6);
+/** Coverage and q-range for the test detector with a 10 px clearance. */
+function qrange(threshold: number, nBins = 100) {
+  const withClearance: AppBeamstop = { ...beamstop, clearance: 10 };
+  const coverage = computeAzimuthalCoverage(detector, withClearance);
+  return {
+    coverage,
+    ...computeQrange(coverage, beamline(0), linear(nBins), threshold),
+  };
+}
+
+test("computeQrange spans the nearest to the furthest live pixel", () => {
+  // 10 px clearance × 0.1 mm = 1 mm along x; corners are 50√2 mm away.
+  const { visibleQRange, coverage } = qrange(0);
+  expect(visibleQRange!.min / qAt(0.001, 1, 0.1e-9)).toBeCloseTo(1, 4);
+  expect(
+    visibleQRange!.max / qAt(coverage.radialExtent!.max, 1, 0.1e-9),
+  ).toBeCloseTo(1, 6);
 });
 
-test("computeQrange uses the pixel height along y", () => {
-  // Beam centre at y = 250 px × 0.2 mm = 50 mm; the edge is at 100 mm.
-  const { visibleQRange } = computeQrange(detector, beamstop, beamline(90));
-  expect(visibleQRange!.max / qAt(0.05, 1, 0.1e-9)).toBeCloseTo(1, 6);
+test("computeQrange does not depend on the beamline angle", () => {
+  const coverage = computeAzimuthalCoverage(detector, beamstop);
+  const a = computeQrange(coverage, beamline(0), linear(100), 0);
+  const b = computeQrange(coverage, beamline(137), linear(100), 0);
+  expect(a.visibleQRange).toEqual(b.visibleQRange);
 });
 
-test("computeQrange returns no visible range when the detector is behind the beam", () => {
-  // Beam centre left of the detector, scattering further left.
-  const offDetector: AppBeamstop = { ...beamstop, centre: { x: -100, y: 250 } };
-  const { visibleQRange } = computeQrange(detector, offDetector, beamline(180));
-  expect(visibleQRange).toBeNull();
+test("computeQrange with full coverage stops at the inscribed circle", () => {
+  // Rings are complete out to the 50 mm half-width.
+  const { visibleQRange } = qrange(1);
+  expect(visibleQRange!.max / qAt(0.05, 1, 0.1e-9)).toBeCloseTo(1, 1);
+  expect(visibleQRange!.max).toBeLessThanOrEqual(qAt(0.05, 1, 0.1e-9));
+});
+
+test("computeQrange ranges shrink as the threshold rises", () => {
+  const any = qrange(0).visibleQRange!;
+  const half = qrange(0.5).visibleQRange!;
+  const full = qrange(1).visibleQRange!;
+  expect(any.containsRange(half)).toBe(true);
+  expect(half.containsRange(full)).toBe(true);
+  expect(half.max).toBeLessThan(any.max);
 });
 
 test("computeQrange gives the full q-range across the camera and wavelength limits", () => {
-  // 10 px clearance × 0.1 mm = 1 mm, so r runs from 1 mm to 50 mm along +x.
-  // Max q: far edge, shortest L (1 m), shortest λ (0.05 nm).
-  // Min q: near edge, longest L (10 m), longest λ (0.2 nm).
-  const withClearance: AppBeamstop = { ...beamstop, clearance: 10 };
-  const { fullQRange } = computeQrange(detector, withClearance, beamline(0));
-  expect(fullQRange!.max / qAt(0.05, 1, 0.05e-9)).toBeCloseTo(1, 6);
-  expect(fullQRange!.min / qAt(0.001, 10, 0.2e-9)).toBeCloseTo(1, 6);
+  // Max q: outer radius, shortest L (1 m), shortest λ (0.05 nm).
+  // Min q: inner radius, longest L (10 m), longest λ (0.2 nm).
+  const { fullQRange, radialRange } = qrange(0);
+  expect(fullQRange!.max / qAt(radialRange!.max, 1, 0.05e-9)).toBeCloseTo(1, 6);
+  expect(fullQRange!.min / qAt(radialRange!.min, 10, 0.2e-9)).toBeCloseTo(1, 6);
 });
 
 test("computeQrange's full q-range contains the visible q-range", () => {
-  const withClearance: AppBeamstop = { ...beamstop, clearance: 10 };
-  const { fullQRange, visibleQRange } = computeQrange(
-    detector,
-    withClearance,
-    beamline(0),
-  );
+  const { fullQRange, visibleQRange } = qrange(0);
   expect(fullQRange!.containsRange(visibleQRange!)).toBe(true);
+});
+
+test("computeQrange returns no range without a wavelength", () => {
+  const coverage = computeAzimuthalCoverage(detector, beamstop);
+  const noWavelength = { ...beamline(0), wavelength: unit(NaN, "nm") };
+  const { visibleQRange, bins } = computeQrange(
+    coverage,
+    noWavelength,
+    linear(10),
+    0,
+  );
+  expect(visibleQRange).toBeNull();
+  expect(bins).toEqual([]);
+});
+
+test("computeQrange returns no range when the beam centre is unset", () => {
+  const coverage = computeAzimuthalCoverage(detector, {
+    ...beamstop,
+    centre: { x: null, y: null },
+  });
+  expect(
+    computeQrange(coverage, beamline(0), linear(10), 0).visibleQRange,
+  ).toBeNull();
 });
 
 /** Fraction of azimuths whose accessible intervals contain radius r. */

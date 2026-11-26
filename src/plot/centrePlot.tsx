@@ -10,8 +10,13 @@ import {
 import { Card, CardContent, Stack } from "@mui/material";
 import Box from "@mui/material/Box";
 import { type Unit, unit } from "mathjs";
-import { Vector3 } from "three";
-import { computeQrange } from "../calculations/qrange";
+import { Vector2, Vector3 } from "three";
+import {
+  computeAzimuthalCoverage,
+  computeQrange,
+} from "../calculations/qrange";
+import { BinMode, defaultBinCount } from "../calculations/qbinning";
+import NumericRange from "../calculations/numericRange";
 import { getPointForQ } from "../calculations/qvalue";
 import { pixelPosition } from "../calculations/pixels";
 import { useBeamlineConfigStore } from "../data-entry/beamlineconfigStore";
@@ -41,6 +46,9 @@ import {
 } from "../results/scatteringQuantities";
 import SvgCalibrant from "./svgCalibrant";
 import { AppDetector } from "../utils/types";
+
+// The range is a single unbroken line; gaps now show up as reduced coverage.
+const accessibleSegments: [number, number][] = [[0, 1]];
 
 // Stable selector defined outside the component so its reference never changes
 const detectorSelector = (state: { detector: AppDetector }) => state.detector;
@@ -99,16 +107,37 @@ export default function CentrePlot(): React.JSX.Element {
   );
   const calibrant = plotConfig.calibrantRecord[plotConfig.currentCalibrant];
 
-  const {
-    minPoint,
-    maxPoint,
-    visibleQRange,
-    accessibleQRanges,
-    accessibleSegments,
-  } = useMemo(() => {
+  // Purely geometric, so only recomputed when the detector layout changes.
+  const coverage = useMemo(
+    () => computeAzimuthalCoverage(detector, beamstop, cameraTube),
+    [detector, beamstop, cameraTube],
+  );
+
+  const { visibleQRange, accessibleQRanges, radialRange } = useMemo(() => {
     console.info(formatLogMessage("Calculating Q range"));
-    return computeQrange(detector, beamstop, beamlineConfig, cameraTube);
-  }, [detector, beamstop, cameraTube, beamlineConfig]);
+    return computeQrange(
+      coverage,
+      beamlineConfig,
+      {
+        mode: BinMode.linear,
+        nBins: defaultBinCount(coverage),
+        binWidth: 0,
+      },
+      0,
+    );
+  }, [coverage, beamlineConfig]);
+
+  // Draw the visible range as a line at the beamline angle.
+  const { minPoint, maxPoint } = useMemo(() => {
+    const centre = pixelPosition(beamstop.centre, detector).toSI().toVector2();
+    const angle = beamlineConfig.angle.toSI().toNumber();
+    const direction = new Vector2(Math.cos(angle), Math.sin(angle));
+    const radii = radialRange ?? new NumericRange(0, 0);
+    return {
+      minPoint: direction.clone().multiplyScalar(radii.min).add(centre),
+      maxPoint: direction.clone().multiplyScalar(radii.max).add(centre),
+    };
+  }, [radialRange, beamstop, detector, beamlineConfig]);
 
   // Compute gap segments for the requested range in detector-position space so
   // that gaps align with the mask regardless of the nonlinear q(r) mapping.
@@ -147,7 +176,6 @@ export default function CentrePlot(): React.JSX.Element {
     return remapSegmentsToSubRange(accessibleSegments, reqMinFrac, reqMaxFrac);
   }, [
     requestedRange,
-    accessibleSegments,
     minPoint,
     maxPoint,
     beamstop,

@@ -1,4 +1,4 @@
-import { AzimuthalCoverage } from "./qrange";
+import type { AzimuthalCoverage } from "./qrange";
 import { calculateDistanceFromQValue } from "./qvalue";
 
 /** How the q axis is divided into bins. */
