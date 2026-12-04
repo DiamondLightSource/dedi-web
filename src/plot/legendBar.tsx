@@ -82,7 +82,14 @@ export default function LegendBar(): React.JSX.Element {
       </Box>
       <CardContent sx={{ overflow: "auto" }}>
         <Stack spacing={1}>
-          <FormGroup>
+          {/* Tick boxes in two columns; the calibrant row spans both */}
+          <FormGroup
+            sx={{
+              display: "grid",
+              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+              columnGap: 1,
+            }}
+          >
             {/* Detector */}
             <FormControlLabel
               control={
@@ -323,6 +330,7 @@ export default function LegendBar(): React.JSX.Element {
 
             {/* Calibrant */}
             <FormControlLabel
+              sx={{ gridColumn: "1 / -1" }}
               control={
                 <Checkbox
                   size="small"

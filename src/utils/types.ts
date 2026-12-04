@@ -102,7 +102,6 @@ export interface AppBeamline {
   readonly wavelengthLimits: AppWavelengthLimits;
   readonly cameraLimits: AppCameraLimits;
   wavelength: Unit;
-  angle: Unit;
   cameraLength: number | null;
 }
 

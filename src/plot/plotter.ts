@@ -1,9 +1,9 @@
 import * as mathjs from "mathjs";
-import { Vector2, Vector3 } from "three";
+import { Vector3 } from "three";
 import {
+  PlotAnnulus,
   PlotCalibrant,
   PlotEllipse,
-  PlotRange,
   PlotRectangle,
 } from "./plotUtils";
 import {
@@ -18,6 +18,7 @@ import { UnitVector } from "../calculations/unitVector";
 import { lengthToPixels, pixelPosition } from "../calculations/pixels";
 import { PlotAxes } from "./plotStore";
 import UnitRange from "../calculations/unitRange";
+import NumericRange from "../calculations/numericRange";
 import {
   getPointForQ,
   calculateDistanceFromQValue,
@@ -79,8 +80,8 @@ export interface PlotObjects {
   plotCameraTube: PlotEllipse;
   plotDetector: PlotRectangle;
   plotClearance: PlotEllipse;
-  plotVisibleRange: PlotRange;
-  plotRequestedRange: PlotRange;
+  plotVisibleRange: PlotAnnulus;
+  plotRequestedRange: PlotAnnulus;
   plotCalibrant: PlotCalibrant;
 }
 
@@ -94,8 +95,7 @@ export function createPlots(
   detector: AppDetector,
   beamlineConfig: AppBeamline,
   calibrant: Calibrant,
-  minPoint: Vector2,
-  maxPoint: Vector2,
+  radialRange: NumericRange | null,
   requestedRange: UnitRange | null,
   unitAxes: PlotAxes,
   cameraTube?: AppCircularDevice,
@@ -110,16 +110,6 @@ export function createPlots(
     beamlineConfig,
     beamstopCentre,
     detector,
-  );
-
-  const startVector = transform(
-    mathjs.unit(minPoint.x, LengthUnits.metre),
-    mathjs.unit(minPoint.y, LengthUnits.metre),
-  );
-
-  const endVector = transform(
-    mathjs.unit(maxPoint.x, LengthUnits.metre),
-    mathjs.unit(maxPoint.y, LengthUnits.metre),
   );
 
   return {
@@ -140,12 +130,11 @@ export function createPlots(
       beamstop,
       detector,
     ),
-    plotVisibleRange: { start: startVector, end: endVector },
-    plotRequestedRange: createRequestedRange(
+    plotVisibleRange: createAnnulus(transform, beamstopCentre, radialRange),
+    plotRequestedRange: createAnnulus(
       transform,
-      requestedRange,
-      beamlineConfig,
       beamstopCentre,
+      requestedRadii(requestedRange, beamlineConfig),
     ),
     plotCalibrant: createCalibrant(
       transform,
@@ -210,37 +199,39 @@ function createClearance(
   };
 }
 
-function createRequestedRange(
+/** Rings around the beam centre at the inner and outer radii (metres). */
+function createAnnulus(
   transform: CoordinateTransform,
+  centre: UnitVector,
+  radii: NumericRange | null,
+): PlotAnnulus {
+  const ring = (radius: number) =>
+    createEllipseAroundCentre(
+      transform,
+      centre,
+      mathjs.unit(2 * radius, LengthUnits.metre),
+    );
+  const { min, max } = radii ?? new NumericRange(0, 0);
+  return { inner: ring(min), outer: ring(max) };
+}
+
+/**
+ * Detector radii (metres) of the requested q-range, or null. A q beyond
+ * 2θ = 90° gives a NaN radius, which is not drawn.
+ */
+function requestedRadii(
   requestedRange: UnitRange | null,
   beamlineConfig: AppBeamline,
-  beamstopCentre: UnitVector,
-): PlotRange {
-  if (requestedRange === null) {
-    return { start: new Vector3(0, 0), end: new Vector3(0, 0) };
-  }
-  const camLen = mathjs.unit(
-    beamlineConfig.cameraLength ?? NaN,
-    LengthUnits.metre,
+): NumericRange | null {
+  if (requestedRange === null) return null;
+  const camLen = beamlineConfig.cameraLength ?? NaN;
+  const wavelength = beamlineConfig.wavelength.toSI().toNumber();
+  const radius = (q: mathjs.Unit) =>
+    calculateDistanceFromQValue(q.toSI().toNumber(), camLen, wavelength) ?? NaN;
+  return new NumericRange(
+    radius(requestedRange.min),
+    radius(requestedRange.max),
   );
-  const minPt = getPointForQ(
-    requestedRange.min,
-    beamlineConfig.angle,
-    camLen,
-    beamlineConfig.wavelength,
-    beamstopCentre,
-  );
-  const maxPt = getPointForQ(
-    requestedRange.max,
-    beamlineConfig.angle,
-    camLen,
-    beamlineConfig.wavelength,
-    beamstopCentre,
-  );
-  return {
-    start: transform(minPt.x, minPt.y),
-    end: transform(maxPt.x, maxPt.y),
-  };
 }
 
 function createCalibrant(

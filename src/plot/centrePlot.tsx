@@ -3,7 +3,6 @@ import {
   DefaultInteractions,
   ResetZoomButton,
   SvgElement,
-  SvgLine,
   SvgRect,
   VisCanvas,
 } from "@h5web/lib";
@@ -11,20 +10,25 @@ import { Card, CardContent, Stack } from "@mui/material";
 import Box from "@mui/material/Box";
 import { type Unit, unit } from "mathjs";
 import { Vector3 } from "three";
-import { computeQrange } from "../calculations/qrange";
-import { getPointForQ } from "../calculations/qvalue";
-import { pixelPosition } from "../calculations/pixels";
+import {
+  computeAzimuthalCoverage,
+  computeQrange,
+} from "../calculations/qrange";
+import {
+  BinMode,
+  BinningOptions,
+  defaultBinCount,
+} from "../calculations/qbinning";
 import { useBeamlineConfigStore } from "../data-entry/beamlineconfigStore";
 import { useBeamstopStore } from "../data-entry/beamstopStore";
 import { useCameraTubeStore } from "../data-entry/cameraTubeStore";
 import { useDetectorStore } from "../data-entry/detectorStore";
-import ResultsBar, { ResultsConfig } from "../results/resultsBar";
+import ResultsBar, { ResultsConfig, displayUnits } from "../results/resultsBar";
+import BinningControls from "../results/binningControls";
 import LegendBar from "./legendBar";
 import { usePlotStore } from "./plotStore";
 import { color2String, getDomain } from "./plotUtils";
 import SvgAxisAlignedEllipse from "./svgEllipse";
-import SvgSegmentedLine from "./svgSegmentedLine";
-import { remapSegmentsToSubRange } from "./segmentUtils";
 import { useMemo, useState, useCallback } from "react";
 import {
   ReciprocalWavelengthUnits,
@@ -73,6 +77,10 @@ export default function CentrePlot(): React.JSX.Element {
     dUnits: WavelengthUnits.nanometres,
     requestedMin: null,
     requestedMax: null,
+    binMode: BinMode.linear,
+    nBins: null,
+    binWidth: null,
+    coverageThreshold: 0,
   });
   const updateResultsConfig = useCallback(
     (partial: Partial<ResultsConfig>) =>
@@ -99,61 +107,41 @@ export default function CentrePlot(): React.JSX.Element {
   );
   const calibrant = plotConfig.calibrantRecord[plotConfig.currentCalibrant];
 
-  const {
-    minPoint,
-    maxPoint,
-    visibleQRange,
-    accessibleQRanges,
-    accessibleSegments,
-  } = useMemo(() => {
-    console.info(formatLogMessage("Calculating Q range"));
-    return computeQrange(detector, beamstop, beamlineConfig, cameraTube);
-  }, [detector, beamstop, cameraTube, beamlineConfig]);
+  // Purely geometric, so only recomputed when the detector layout changes.
+  const coverage = useMemo(
+    () => computeAzimuthalCoverage(detector, beamstop, cameraTube),
+    [detector, beamstop, cameraTube],
+  );
 
-  // Compute gap segments for the requested range in detector-position space so
-  // that gaps align with the mask regardless of the nonlinear q(r) mapping.
-  const requestedSegments = useMemo((): [number, number][] => {
-    if (!requestedRange) return [[0, 1]];
-    const camLen = unit(beamlineConfig.cameraLength ?? NaN, "m");
-    const beamstopCentre = pixelPosition(beamstop.centre, detector);
-    const reqMinSI = getPointForQ(
-      requestedRange.min,
-      beamlineConfig.angle,
-      camLen,
-      beamlineConfig.wavelength,
-      beamstopCentre,
-    )
-      .toSI()
-      .toVector2();
-    const reqMaxSI = getPointForQ(
-      requestedRange.max,
-      beamlineConfig.angle,
-      camLen,
-      beamlineConfig.wavelength,
-      beamstopCentre,
-    )
-      .toSI()
-      .toVector2();
-    // Project requested endpoints onto the visible-range direction vector to
-    // obtain fractions within the visible range.
-    const dx = maxPoint.x - minPoint.x;
-    const dy = maxPoint.y - minPoint.y;
-    const len2 = dx * dx + dy * dy;
-    if (len2 === 0) return [];
-    const reqMinFrac =
-      ((reqMinSI.x - minPoint.x) * dx + (reqMinSI.y - minPoint.y) * dy) / len2;
-    const reqMaxFrac =
-      ((reqMaxSI.x - minPoint.x) * dx + (reqMaxSI.y - minPoint.y) * dy) / len2;
-    return remapSegmentsToSubRange(accessibleSegments, reqMinFrac, reqMaxFrac);
-  }, [
-    requestedRange,
-    accessibleSegments,
-    minPoint,
-    maxPoint,
-    beamstop,
-    beamlineConfig,
-    detector,
-  ]);
+  const defaultBins = useMemo(() => defaultBinCount(coverage), [coverage]);
+
+  const binning = useMemo<BinningOptions>(
+    () => ({
+      mode: resultsConfig.binMode,
+      nBins: resultsConfig.nBins ?? defaultBins,
+      binWidth:
+        resultsConfig.binWidth != null
+          ? unit(resultsConfig.binWidth, resultsConfig.qUnits).toNumber("m^-1")
+          : NaN,
+    }),
+    [
+      resultsConfig.binMode,
+      resultsConfig.nBins,
+      resultsConfig.binWidth,
+      resultsConfig.qUnits,
+      defaultBins,
+    ],
+  );
+
+  const { visibleQRange, bins, radialRange, resolution } = useMemo(() => {
+    console.info(formatLogMessage("Calculating Q range"));
+    return computeQrange(
+      coverage,
+      beamlineConfig,
+      binning,
+      resultsConfig.coverageThreshold,
+    );
+  }, [coverage, beamlineConfig, binning, resultsConfig.coverageThreshold]);
 
   const {
     plotBeamstop,
@@ -178,8 +166,7 @@ export default function CentrePlot(): React.JSX.Element {
       detector,
       beamlineConfig,
       calibrant,
-      minPoint,
-      maxPoint,
+      radialRange,
       requestedRange,
       plotConfig.plotAxes,
       cameraTube,
@@ -215,8 +202,7 @@ export default function CentrePlot(): React.JSX.Element {
     detector,
     beamlineConfig,
     calibrant,
-    minPoint,
-    maxPoint,
+    radialRange,
     requestedRange,
     plotConfig.plotAxes,
     cameraTube,
@@ -269,10 +255,14 @@ export default function CentrePlot(): React.JSX.Element {
                     plotCameraTube.endPointY,
                     plotDetector.lowerBound,
                     plotDetector.upperBound,
-                    plotVisibleRange.start,
-                    plotVisibleRange.end,
-                    plotRequestedRange.start,
-                    plotRequestedRange.end,
+                    plotVisibleRange.inner.endPointX,
+                    plotVisibleRange.inner.endPointY,
+                    plotVisibleRange.outer.endPointX,
+                    plotVisibleRange.outer.endPointY,
+                    plotRequestedRange.inner.endPointX,
+                    plotRequestedRange.inner.endPointY,
+                    plotRequestedRange.outer.endPointX,
+                    plotRequestedRange.outer.endPointY,
                     plotCalibrant.endPointX,
                     plotCalibrant.endPointY,
                   ]}
@@ -289,10 +279,14 @@ export default function CentrePlot(): React.JSX.Element {
                     cameraTubeEndPointY,
                     detectorLower,
                     detectorUpper,
-                    visibleRangeStart,
-                    visibleRangeEnd,
-                    requestedRangeStart,
-                    requestedRangeEnd,
+                    visibleInnerX,
+                    visibleInnerY,
+                    visibleOuterX,
+                    visibleOuterY,
+                    requestedInnerX,
+                    requestedInnerY,
+                    requestedOuterX,
+                    requestedOuterY,
                     calibrantEndPointX,
                     calibrantEndPointY,
                   ) => (
@@ -348,13 +342,15 @@ export default function CentrePlot(): React.JSX.Element {
                           id="calibrant"
                         />
                       )}
-                      {plotConfig.inaccessibleRange && (
-                        <SvgLine
-                          coords={[beamstopCentre, visibleRangeStart]}
-                          stroke={color2String(
-                            plotConfig.inaccessibleRangeColor,
-                          )}
-                          strokeWidth={3}
+                      {plotConfig.inaccessibleRange && visibleQRange && (
+                        <SvgAxisAlignedEllipse
+                          coords={[
+                            beamstopCentre,
+                            visibleInnerX,
+                            visibleInnerY,
+                          ]}
+                          fill={color2String(plotConfig.inaccessibleRangeColor)}
+                          fillOpacity={0.3}
                           id="inaccessible"
                         />
                       )}
@@ -370,29 +366,63 @@ export default function CentrePlot(): React.JSX.Element {
                         />
                       )}
                       {plotConfig.visibleRange && visibleQRange && (
-                        <SvgSegmentedLine
-                          startPoint={visibleRangeStart}
-                          endPoint={visibleRangeEnd}
-                          segments={accessibleSegments}
-                          stroke={color2String(plotConfig.visibleColor)}
-                          strokeWidth={3}
-                          id="visible"
-                        />
+                        <>
+                          <SvgAxisAlignedEllipse
+                            coords={[
+                              beamstopCentre,
+                              visibleInnerX,
+                              visibleInnerY,
+                            ]}
+                            fill="none"
+                            stroke={color2String(plotConfig.visibleColor)}
+                            strokeWidth={3}
+                            id="visible min"
+                          />
+                          <SvgAxisAlignedEllipse
+                            coords={[
+                              beamstopCentre,
+                              visibleOuterX,
+                              visibleOuterY,
+                            ]}
+                            fill="none"
+                            stroke={color2String(plotConfig.visibleColor)}
+                            strokeWidth={3}
+                            id="visible max"
+                          />
+                        </>
                       )}
-                      {plotConfig.requestedRange &&
-                        requestedRange &&
-                        visibleQRange && (
-                          <SvgSegmentedLine
-                            startPoint={requestedRangeStart}
-                            endPoint={requestedRangeEnd}
-                            segments={requestedSegments}
+                      {plotConfig.requestedRange && requestedRange && (
+                        <>
+                          <SvgAxisAlignedEllipse
+                            coords={[
+                              beamstopCentre,
+                              requestedInnerX,
+                              requestedInnerY,
+                            ]}
+                            fill="none"
                             stroke={color2String(
                               plotConfig.requestedRangeColor,
                             )}
                             strokeWidth={3}
-                            id="requested"
+                            strokeDasharray="8 4"
+                            id="requested min"
                           />
-                        )}
+                          <SvgAxisAlignedEllipse
+                            coords={[
+                              beamstopCentre,
+                              requestedOuterX,
+                              requestedOuterY,
+                            ]}
+                            fill="none"
+                            stroke={color2String(
+                              plotConfig.requestedRangeColor,
+                            )}
+                            strokeWidth={3}
+                            strokeDasharray="8 4"
+                            id="requested max"
+                          />
+                        </>
+                      )}
                       {plotConfig.beamstop && (
                         <SvgAxisAlignedEllipse
                           coords={[
@@ -411,11 +441,20 @@ export default function CentrePlot(): React.JSX.Element {
             </Box>
           </CardContent>
         </Card>
-        <LegendBar />
+        <Stack spacing={1} flexGrow={1}>
+          <LegendBar />
+          <BinningControls
+            config={resultsConfig}
+            updateConfig={updateResultsConfig}
+            defaultBins={defaultBins}
+            qUnitsLabel={displayUnits(resultsConfig.qUnits)}
+          />
+        </Stack>
       </Stack>
       <ResultsBar
         visibleQRange={visibleQRange}
-        accessibleQRanges={accessibleQRanges}
+        bins={bins}
+        resolution={resolution}
         config={resultsConfig}
         updateConfig={updateResultsConfig}
       />

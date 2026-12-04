@@ -20,7 +20,6 @@ import { useCameraTubeStore } from "./cameraTubeStore";
 import { useBeamlineConfigStore } from "./beamlineconfigStore";
 import { createAppConfig } from "../presets/presetManager";
 import {
-  AngleUnits,
   AngstromSymbol,
   EnergyUnits,
   WavelengthUnits,
@@ -64,7 +63,6 @@ export default function BeamlineSelector(): React.JSX.Element {
     cameraTubeStore.updateCameraTube(appConfig.cameraTube);
     beamlineConfigStore.updateBeamline(appConfig.beamline);
     beamlineConfigStore.updateWavelengthUnits(WavelengthUnits.nanometres);
-    beamlineConfigStore.updateAngleUnits(AngleUnits.degrees);
     const newEnergy = wavelength2EnergyConverter(appConfig.beamline.wavelength);
     beamlineConfigStore.updateEnergy(
       newEnergy.to(EnergyUnits.kiloElectronVolts).toNumber(),
@@ -126,17 +124,6 @@ export default function BeamlineSelector(): React.JSX.Element {
     );
   };
 
-  const handleAngle = (event: React.ChangeEvent<HTMLInputElement>) => {
-    beamlineConfigStore.updateAngle(
-      parseNumericInput(event.target.value),
-      beamlineConfigStore.beamline.angle.formatUnits() as AngleUnits,
-    );
-  };
-
-  const handleAngleUnits = (event: SelectChangeEvent<AngleUnits>) => {
-    beamlineConfigStore.updateAngleUnits(event.target.value as AngleUnits);
-  };
-
   // Round input values to valid multiples of step within min/max limits
   const normalizeCameraLength = (value: number) =>
     snapToStep(
@@ -147,16 +134,18 @@ export default function BeamlineSelector(): React.JSX.Element {
     );
 
   const handleCameraLength = (event: React.ChangeEvent<HTMLInputElement>) => {
-    beamlineConfigStore.updateCameraLength(parseNumericInput(event.target.value));
+    beamlineConfigStore.updateCameraLength(
+      parseNumericInput(event.target.value),
+    );
   };
 
-  const handleCameraLengthBlur = (event: React.FocusEvent<HTMLInputElement>) => {
+  const handleCameraLengthBlur = (
+    event: React.FocusEvent<HTMLInputElement>,
+  ) => {
     const value = parseNumericInput(event.target.value);
 
     beamlineConfigStore.updateCameraLength(
-      normalizeCameraLength(
-        value ?? beamline.cameraLimits.min.toNumber()
-      )
+      normalizeCameraLength(value ?? beamline.cameraLimits.min.toNumber()),
     );
   };
 
@@ -284,9 +273,9 @@ export default function BeamlineSelector(): React.JSX.Element {
         </Stack>
 
         {/* Camera length */}
-          <Stack>
-            <InfoRow label="Camera Length">
-              <TextField
+        <Stack>
+          <InfoRow label="Camera Length">
+            <TextField
               type="number"
               size="small"
               value={sanitizeNumber(beamline.cameraLength)}
@@ -308,47 +297,22 @@ export default function BeamlineSelector(): React.JSX.Element {
                   onDrop: blockNegativeDrop,
                 },
               }}
-              />
-            </InfoRow>
-            <Slider
+            />
+          </InfoRow>
+          <Slider
             min={beamline.cameraLimits.min.toNumber()}
             max={beamline.cameraLimits.max.toNumber()}
             step={beamline.cameraLimits.step.toNumber()}
-            value={beamline.cameraLength ?? beamline.cameraLimits.min.toNumber()}
+            value={
+              beamline.cameraLength ?? beamline.cameraLimits.min.toNumber()
+            }
             onChange={(_: Event, value: number | number[]) =>
               beamlineConfigStore.updateCameraLength(value as number)
             }
             valueLabelDisplay="auto"
             valueLabelFormat={(v: number) => `${v} m`}
-            />
-          </Stack>
-
-        {/* Angle */}
-        <InfoRow label="Angle">
-          <TextField
-            type="number"
-            size="small"
-            label="Angle"
-            value={sanitizeNumber(beamlineConfigStore.userAngle)}
-            onChange={handleAngle}
-            sx={{ flexGrow: 1 }}
           />
-          <FormControl size="small">
-            <InputLabel>units</InputLabel>
-            <Select
-              label="units"
-              value={beamline.angle.formatUnits() as AngleUnits}
-              onChange={handleAngleUnits}
-            >
-              <MenuItem value={AngleUnits.radians}>
-                {AngleUnits.radians}
-              </MenuItem>
-              <MenuItem value={AngleUnits.degrees}>
-                {AngleUnits.degrees}
-              </MenuItem>
-            </Select>
-          </FormControl>
-        </InfoRow>
+        </Stack>
       </Stack>
 
       <AppConfigTableDialog
