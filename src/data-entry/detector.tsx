@@ -44,7 +44,7 @@ export default function DetectorDataEntry(): React.JSX.Element {
           borderColor: "divider",
         }}
       >
-        <Typography variant="subtitle1" fontWeight={600}>
+        <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
           Detector
         </Typography>
       </Box>

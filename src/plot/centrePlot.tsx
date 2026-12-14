@@ -225,11 +225,17 @@ export default function CentrePlot(): React.JSX.Element {
     <Stack
       direction="column"
       spacing={1}
-      maxHeight={{ lg: "calc(98vh - 70px)" }}
-      overflow={{ lg: "scroll" }}
-      flexGrow={1}
+      sx={{
+        maxHeight: { lg: "calc(98vh - 70px)" },
+        overflow: { lg: "scroll" },
+        flexGrow: 1,
+      }}
     >
-      <Stack direction={{ sm: "column", md: "row" }} spacing={1} flexGrow={1}>
+      <Stack
+        direction={{ sm: "column", md: "row" }}
+        spacing={1}
+        sx={{ flexGrow: 1 }}
+      >
         <Card variant="outlined" sx={{ aspectRatio: 1.07 / 1 }}>
           <CardContent sx={{ width: "100%", height: "100%" }}>
             <Box

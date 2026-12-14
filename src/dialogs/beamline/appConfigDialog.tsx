@@ -100,8 +100,8 @@ export function AppConfigTableDialog({
     >
       <DialogTitle
         variant="h5"
-        fontWeight={600}
         sx={{
+          fontWeight: 600,
           bgcolor: "grey.100",
           borderBottom: 1,
           borderColor: "divider",
@@ -207,8 +207,8 @@ export function AddAppConfigDialog({
     >
       <DialogTitle
         variant="h5"
-        fontWeight={600}
         sx={{
+          fontWeight: 600,
           bgcolor: "grey.100",
           borderBottom: 1,
           borderColor: "divider",

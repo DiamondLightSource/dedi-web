@@ -85,8 +85,8 @@ export function DetectorTableDialog({ open, handleClose }: DialogProps) {
     >
       <DialogTitle
         variant="h5"
-        fontWeight={600}
         sx={{
+          fontWeight: 600,
           bgcolor: "grey.100",
           borderBottom: 1,
           borderColor: "divider",
@@ -155,8 +155,8 @@ export function AddDetectorDialog({ open, handleClose }: DialogProps) {
     >
       <DialogTitle
         variant="h5"
-        fontWeight={600}
         sx={{
+          fontWeight: 600,
           bgcolor: "grey.100",
           borderBottom: 1,
           borderColor: "divider",

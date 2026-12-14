@@ -14,7 +14,7 @@ export function InfoRow({
   children: React.ReactNode;
 }) {
   return (
-    <Stack direction="row" alignItems="center" spacing={1}>
+    <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
       <Typography
         variant="body2"
         color="text.secondary"

@@ -50,8 +50,8 @@ export function CalibrantDialog({
     >
       <DialogTitle
         variant="h5"
-        fontWeight={600}
         sx={{
+          fontWeight: 600,
           bgcolor: "grey.100",
           borderBottom: 1,
           borderColor: "divider",
@@ -96,7 +96,7 @@ export function CalibrantDialog({
                 return (
                   <TableRow key={name} hover>
                     <TableCell>
-                      <Typography variant="body2" fontWeight={500}>
+                      <Typography variant="body2" sx={{ fontWeight: 500 }}>
                         {name}
                       </Typography>
                     </TableCell>
@@ -214,8 +214,8 @@ export function AddCalibrantDialog({
     <Dialog open={open} onClose={handleCancel} maxWidth="sm" fullWidth>
       <DialogTitle
         variant="h5"
-        fontWeight={600}
         sx={{
+          fontWeight: 600,
           bgcolor: "grey.100",
           borderBottom: 1,
           borderColor: "divider",

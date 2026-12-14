@@ -212,7 +212,7 @@ export default function ResultsBar({
             borderColor: "divider",
           }}
         >
-          <Typography variant="subtitle1" fontWeight={600}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
             Requested Range
           </Typography>
         </Box>
@@ -220,7 +220,7 @@ export default function ResultsBar({
           <Stack
             direction={{ md: "column", lg: "row" }}
             spacing={2}
-            alignItems="center"
+            sx={{ alignItems: "center" }}
           >
             <Stack direction={"column"} spacing={1}>
               <RangeFormControl config={config} updateConfig={updateConfig} />
@@ -270,8 +270,8 @@ export default function ResultsBar({
               />
             </Stack>
             <Stack
-              flexGrow={1}
               sx={{
+                flexGrow: 1,
                 alignItems: "center",
                 justifyContent: "center",
                 width: "100%",

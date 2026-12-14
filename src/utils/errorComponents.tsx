@@ -9,7 +9,7 @@ import {
   ThemeProvider,
   createTheme,
 } from "@mui/material";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
+import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import CssBaseline from "@mui/material/CssBaseline";
 import React from "react";
 import type { FallbackProps } from "react-error-boundary";
@@ -61,7 +61,7 @@ export function ComponentErrorFallback({
       <CardContent
         sx={{ display: "flex", flexDirection: "column", alignItems: "center" }}
       >
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", mb: 1 }}>
           <ErrorOutlineIcon color="error" />
           <Typography variant="h6" color="error">
             Something went wrong
