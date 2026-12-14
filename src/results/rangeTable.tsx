@@ -65,7 +65,7 @@ export default function RangeTable(props: {
           borderColor: "divider",
         }}
       >
-        <Typography variant="subtitle1" fontWeight={600}>
+        <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
           Visible Range
         </Typography>
       </Box>

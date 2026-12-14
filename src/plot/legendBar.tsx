@@ -76,7 +76,7 @@ export default function LegendBar(): React.JSX.Element {
           borderColor: "divider",
         }}
       >
-        <Typography variant="subtitle1" fontWeight={600}>
+        <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
           Plot Controls
         </Typography>
       </Box>
@@ -104,8 +104,7 @@ export default function LegendBar(): React.JSX.Element {
                   />
                   <Typography
                     variant="body2"
-                    display={"flex"}
-                    alignItems={"center"}
+                    sx={{ display: "flex", alignItems: "center" }}
                   >
                     Detector
                   </Typography>
@@ -134,8 +133,7 @@ export default function LegendBar(): React.JSX.Element {
                   />
                   <Typography
                     variant="body2"
-                    display={"flex"}
-                    alignItems={"center"}
+                    sx={{ display: "flex", alignItems: "center" }}
                   >
                     Beamstop
                   </Typography>
@@ -163,8 +161,7 @@ export default function LegendBar(): React.JSX.Element {
                   />
                   <Typography
                     variant="body2"
-                    display={"flex"}
-                    alignItems={"center"}
+                    sx={{ display: "flex", alignItems: "center" }}
                   >
                     Clearance
                   </Typography>
@@ -192,8 +189,7 @@ export default function LegendBar(): React.JSX.Element {
                   />
                   <Typography
                     variant="body2"
-                    display={"flex"}
-                    alignItems={"center"}
+                    sx={{ display: "flex", alignItems: "center" }}
                   >
                     Visible Range
                   </Typography>
@@ -221,8 +217,7 @@ export default function LegendBar(): React.JSX.Element {
                   />
                   <Typography
                     variant="body2"
-                    display={"flex"}
-                    alignItems={"center"}
+                    sx={{ display: "flex", alignItems: "center" }}
                   >
                     Requested Range
                   </Typography>
@@ -250,8 +245,7 @@ export default function LegendBar(): React.JSX.Element {
                   />
                   <Typography
                     variant="body2"
-                    display={"flex"}
-                    alignItems={"center"}
+                    sx={{ display: "flex", alignItems: "center" }}
                   >
                     Inaccessible Range
                   </Typography>
@@ -280,8 +274,7 @@ export default function LegendBar(): React.JSX.Element {
                     />
                     <Typography
                       variant="body2"
-                      display={"flex"}
-                      alignItems={"center"}
+                      sx={{ display: "flex", alignItems: "center" }}
                     >
                       Camera Tube
                     </Typography>
@@ -311,8 +304,7 @@ export default function LegendBar(): React.JSX.Element {
                     />
                     <Typography
                       variant="body2"
-                      display={"flex"}
-                      alignItems={"center"}
+                      sx={{ display: "flex", alignItems: "center" }}
                     >
                       Mask
                     </Typography>
@@ -333,7 +325,11 @@ export default function LegendBar(): React.JSX.Element {
                 />
               }
               label={
-                <Stack direction={"row"} spacing={1} alignItems="center">
+                <Stack
+                  direction={"row"}
+                  spacing={1}
+                  sx={{ alignItems: "center" }}
+                >
                   <ColourPickerPopover
                     color={plotConfig.calibrantColor}
                     onChangeComplete={(color) =>
