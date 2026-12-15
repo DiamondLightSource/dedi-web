@@ -36,8 +36,6 @@ export interface QRangeResult {
   fullQRange: NumericRange | null;
   /** Every bin between the nearest and furthest live pixel. */
   bins: QBin[];
-  /** Contiguous runs of bins passing the coverage threshold, m⁻¹. */
-  accessibleQRanges: NumericRange[];
   /** Bin and pixel widths at each end of the visible range. */
   resolution: { min: QResolution; max: QResolution } | null;
 }
@@ -47,7 +45,6 @@ const emptyResult: QRangeResult = {
   visibleQRange: null,
   fullQRange: null,
   bins: [],
-  accessibleQRanges: [],
   resolution: null,
 };
 
@@ -86,27 +83,15 @@ export function computeQrange(
     lambda,
   );
 
-  // Merge neighbouring passing bins into runs, clamped to the live q extent
-  // (a fixed-width last bin may overrun it).
-  const accessibleQRanges: NumericRange[] = [];
-  let run: NumericRange | null = null;
-  for (const bin of bins) {
-    if (bin.coverage > 0 && bin.coverage >= threshold) {
-      const max = Math.min(bin.qMax, qHi);
-      if (run) run.max = max;
-      else run = new NumericRange(bin.qMin, max);
-    } else if (run) {
-      accessibleQRanges.push(run);
-      run = null;
-    }
-  }
-  if (run) accessibleQRanges.push(run);
-  if (accessibleQRanges.length === 0) return { ...emptyResult, bins };
-
-  const visibleQRange = new NumericRange(
-    accessibleQRanges[0].min,
-    accessibleQRanges[accessibleQRanges.length - 1].max,
+  const passing = bins.filter(
+    (bin) => bin.coverage > 0 && bin.coverage >= threshold,
   );
+  if (passing.length === 0) return { ...emptyResult, bins };
+  const first = passing[0];
+  const last = passing[passing.length - 1];
+
+  // Clamp to the live q extent: a fixed-width last bin may overrun it.
+  const visibleQRange = new NumericRange(first.qMin, Math.min(last.qMax, qHi));
   const radialRange = new NumericRange(
     calculateDistanceFromQValue(visibleQRange.min, L, lambda) ?? NaN,
     calculateDistanceFromQValue(visibleQRange.max, L, lambda) ?? NaN,
@@ -129,17 +114,14 @@ export function computeQrange(
       ? new NumericRange(qFullMin, qFullMax)
       : null;
 
-  const passing = bins.filter(
-    (bin) => bin.coverage > 0 && bin.coverage >= threshold,
-  );
   const pixelSize = Math.min(coverage.pixelSizeX, coverage.pixelSizeY);
   const resolutionAt = (bin: QBin, q: number): QResolution => ({
     binWidth: bin.qMax - bin.qMin,
     pixelWidth: pixelDeltaQ(q, L, lambda, pixelSize),
   });
   const resolution = {
-    min: resolutionAt(passing[0], visibleQRange.min),
-    max: resolutionAt(passing[passing.length - 1], visibleQRange.max),
+    min: resolutionAt(first, visibleQRange.min),
+    max: resolutionAt(last, visibleQRange.max),
   };
 
   console.info(
@@ -151,7 +133,6 @@ export function computeQrange(
     visibleQRange,
     fullQRange,
     bins,
-    accessibleQRanges,
     resolution,
   };
 }
