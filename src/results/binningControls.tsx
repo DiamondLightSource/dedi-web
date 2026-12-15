@@ -12,7 +12,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { BinMode } from "../calculations/qbinning";
+import { BinMode, MAX_BINS } from "../calculations/qbinning";
 import { parseNumericInput } from "../utils/units";
 import { nonNegativeInputProps } from "../utils/numericInput";
 import { sanitizeNumber } from "../utils/types";
@@ -111,7 +111,12 @@ export default function BinningControls({
               }
               slotProps={{
                 inputLabel: { shrink: true },
-                htmlInput: { ...nonNegativeInputProps, min: 1, step: 1 },
+                htmlInput: {
+                  ...nonNegativeInputProps,
+                  min: 1,
+                  max: MAX_BINS,
+                  step: 1,
+                },
               }}
             />
           )}

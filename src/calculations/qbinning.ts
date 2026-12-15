@@ -19,8 +19,13 @@ export interface BinningOptions {
   binWidth: number;
 }
 
-/** Upper limit on the number of bins, to keep the UI responsive. */
-export const MAX_BINS = 5000;
+/**
+ * Upper limit on the number of bins. Binning is redone in the browser on every
+ * change, and the range diagram draws a bar per bin; beyond a few hundred the
+ * bars are narrower than a screen pixel, so more bins cost time without
+ * showing anything.
+ */
+export const MAX_BINS = 350;
 
 /** One azimuthally integrated q bin. */
 export interface QBin {
@@ -102,7 +107,8 @@ export function pixelDeltaQ(
 }
 
 /**
- * Number of bins giving about one pixel per bin across the radial extent.
+ * Number of bins giving about one pixel per bin across the radial extent,
+ * capped at MAX_BINS.
  */
 export function defaultBinCount(coverage: AzimuthalCoverage): number {
   if (!coverage.radialExtent) return 1;

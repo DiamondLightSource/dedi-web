@@ -103,9 +103,10 @@ test("binCoverage counts every live pixel once", () => {
 test("binCoverage flags bins narrower than a pixel", () => {
   const coverage = computeAzimuthalCoverage(detector, beamstop);
   const qMax = qAt(coverage.radialExtent!.max);
+  // Built directly, as makeBinEdges caps the count at MAX_BINS.
   const fine = binCoverage(
     coverage,
-    makeBinEdges(0, qMax, options(BinMode.linear, MAX_BINS)),
+    Array.from({ length: 5001 }, (_, i) => (qMax * i) / 5000),
     L,
     lambda,
   );
@@ -119,8 +120,8 @@ test("binCoverage flags bins narrower than a pixel", () => {
   expect(coarse.some((b) => b.subPixel)).toBe(false);
 });
 
-test("defaultBinCount gives about one pixel per bin", () => {
-  // 0 to 50√2 mm at 0.1 mm per pixel.
+test("defaultBinCount gives about one pixel per bin, up to MAX_BINS", () => {
+  // 0 to 50√2 mm at 0.1 mm per pixel would be ~707 bins.
   const coverage = computeAzimuthalCoverage(detector, beamstop);
-  expect(defaultBinCount(coverage)).toBeCloseTo(707, -1);
+  expect(defaultBinCount(coverage)).toBe(MAX_BINS);
 });
