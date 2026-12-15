@@ -350,7 +350,6 @@ export default function CentrePlot(): React.JSX.Element {
                             visibleInnerY,
                           ]}
                           fill={color2String(plotConfig.inaccessibleRangeColor)}
-                          fillOpacity={0.3}
                           id="inaccessible"
                         />
                       )}
