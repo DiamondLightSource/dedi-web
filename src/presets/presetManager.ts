@@ -18,7 +18,7 @@ import {
   AppCameraLimits,
   IOCameraLimits,
 } from "../utils/types";
-import { AngleUnits, LengthUnits, WavelengthUnits } from "../utils/units";
+import { LengthUnits, WavelengthUnits } from "../utils/units";
 
 /** Convert a serialised detector into the internal representation with mathjs units. */
 export function createInternalDetector(detectorData: IODetector): AppDetector {
@@ -72,14 +72,13 @@ export function createInternalCameraLimits(
 
 /**
  * Convert a serialised beamline preset into an AppBeamline.
- * Wavelength starts as NaN (not yet set by user) and angle defaults to 90°.
+ * Wavelength starts as NaN (not yet set by user).
  */
 export function createInternalBeamline(beamline: IOBeamline): AppBeamline {
   return {
     wavelengthLimits: createInternalWavelengthLimits(beamline.wavelengthLimits),
     cameraLimits: createInternalCameraLimits(beamline.cameraLengthLimits),
     wavelength: unit(NaN, WavelengthUnits.nanometres),
-    angle: unit(90, AngleUnits.degrees),
     cameraLength: beamline.cameraLengthLimits.min,
   };
 }

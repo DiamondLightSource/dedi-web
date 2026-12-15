@@ -23,9 +23,19 @@ import {
 } from "../utils/units";
 import { convertFromQtoD, convertFromQToS } from "./scatteringQuantities";
 import UnitRange from "../calculations/unitRange";
+import { QResolution } from "../calculations/qrange";
+import { unit } from "mathjs";
+
+/** Formats a q width in m⁻¹ in the given units, or "" if unknown. */
+function formatWidth(qWidth: number | undefined, units: string): string {
+  if (qWidth === undefined || !isFinite(qWidth)) return "";
+  return unit(qWidth, "m^-1").toNumber(units).toPrecision(3);
+}
 
 export default function RangeTable(props: {
   qRange: UnitRange;
+  /** Bin and pixel q widths at each end of the visible range. */
+  resolution: { min: QResolution; max: QResolution } | null;
   config: ResultsConfig;
   updateConfig: (partial: Partial<ResultsConfig>) => void;
 }): React.JSX.Element {
@@ -47,6 +57,10 @@ export default function RangeTable(props: {
     updateConfig({ dUnits: event.target.value as WavelengthUnits });
   };
   const qRange = props.qRange.to(config.qUnits as string);
+  const qUnitsLabel =
+    config.qUnits === ReciprocalWavelengthUnits.angstroms
+      ? AngstromSymbol + "\u207b\u00b9"
+      : "nm\u207b\u00b9";
   const sRange = props.qRange
     .apply(convertFromQToS)
     .to(config.sUnits as string);
@@ -55,7 +69,7 @@ export default function RangeTable(props: {
     .to(config.dUnits as string);
 
   return (
-    <Card variant="outlined" sx={{ p: 0, overflow: "hidden" }}>
+    <Card variant="outlined" sx={{ p: 0, overflow: "hidden", height: "100%" }}>
       <Box
         sx={{
           px: 2,
@@ -188,6 +202,32 @@ export default function RangeTable(props: {
                 </FormControl>
               </TableCell>
             </TableRow>
+            {(
+              [
+                ["Δq bin", "binWidth"],
+                ["Δq pixel", "pixelWidth"],
+              ] as const
+            ).map(([label, key]) => (
+              <TableRow key={key}>
+                {/* RESOLUTION ROWS, in the q units */}
+                <TableCell component="th" scope="row" align="center">
+                  {label}
+                </TableCell>
+                <TableCell align="center">
+                  {formatWidth(
+                    props.resolution?.min[key],
+                    config.qUnits as string,
+                  )}
+                </TableCell>
+                <TableCell align="center">
+                  {formatWidth(
+                    props.resolution?.max[key],
+                    config.qUnits as string,
+                  )}
+                </TableCell>
+                <TableCell align="center">{qUnitsLabel}</TableCell>
+              </TableRow>
+            ))}
           </TableBody>
         </Table>
       </TableContainer>

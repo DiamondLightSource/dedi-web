@@ -27,7 +27,7 @@ const blackOpaque: RGBColor = { r: 0, g: 0, b: 0, a: 0.2 };
 const turquoise: RGBColor = { r: 80, g: 227, b: 194, a: 0.4 };
 const mustard: RGBColor = { r: 245, g: 166, b: 35, a: 1 };
 const green: RGBColor = { r: 65, g: 117, b: 5, a: 1 };
-const red: RGBColor = { r: 208, g: 2, b: 27, a: 1 };
+const redTranslucent: RGBColor = { r: 208, g: 2, b: 27, a: 0.3 };
 
 export interface PlotConfig {
   detector: boolean;
@@ -78,7 +78,7 @@ export const usePlotStore = create<PlotConfig>((set) => ({
   clearance: true,
   clearanceColor: blackOpaque,
   inaccessibleRange: true,
-  inaccessibleRangeColor: red,
+  inaccessibleRangeColor: redTranslucent,
   plotAxes: PlotAxes.millimetre,
   currentCalibrant: Object.keys(initialCalibrantRecord)[0],
   calibrantRecord: initialCalibrantRecord,

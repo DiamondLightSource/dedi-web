@@ -1,6 +1,6 @@
 import { AppBeamline, IOBeamline } from "../utils/types";
 import { create } from "zustand";
-import { AngleUnits, EnergyUnits, WavelengthUnits } from "../utils/units";
+import { EnergyUnits, WavelengthUnits } from "../utils/units";
 import { defaultConfig, presetConfigRecord } from "../presets/presetManager";
 import { Unit, unit } from "mathjs";
 import { wavelength2EnergyConverter } from "../utils/units";
@@ -24,8 +24,6 @@ export interface BeamlineConfigStore {
   userEnergy: number | null;
   /** Raw user-entered wavelength number, for controlled inputs. */
   userWavelength: number | null;
-  /** Raw user-entered angle number, for controlled inputs. */
-  userAngle: number | null;
   /** The name of the currently loaded beamline preset. */
   currentPresetName: string;
   /** Record which preset is currently active. */
@@ -49,10 +47,6 @@ export interface BeamlineConfigStore {
   ) => void;
   /** Convert the stored wavelength (and wavelength limits) to a different unit. */
   updateWavelengthUnits: (newUnits: WavelengthUnits) => void;
-  /** Set the scatter angle to a new value in the given units. */
-  updateAngle: (newAngle: number | null, newUnits: AngleUnits) => void;
-  /** Convert the stored angle to a different unit. */
-  updateAngleUnits: (newUnits: AngleUnits) => void;
   /** Set the camera length (metres). */
   updateCameraLength: (newLength: number | null) => void;
   /** Replace the entire beamline (e.g. when loading a preset). */
@@ -62,7 +56,7 @@ export interface BeamlineConfigStore {
 /**
  * Zustand store for beamline configuration.
  *
- * Holds the current beamline settings (wavelength, angle, camera length)
+ * Holds the current beamline settings (wavelength, camera length)
  * plus the full preset record. The `userX` fields mirror the raw numeric
  * inputs so that controlled form fields can display them without
  * rounding artefacts from mathjs unit conversions.
@@ -81,25 +75,6 @@ export const useBeamlineConfigStore = create<BeamlineConfigStore>((set) => ({
     .to(EnergyUnits.kiloElectronVolts)
     .toNumber(),
   userWavelength: defaultConfig.beamline.wavelength.toNumber(),
-  userAngle: defaultConfig.beamline.angle.toNumber(),
-
-  updateAngle: (newAngle: number | null, newUnits: AngleUnits) =>
-    set((state) => ({
-      beamline: {
-        ...state.beamline,
-        angle: unit(newAngle ?? NaN, newUnits),
-      },
-      userAngle: newAngle,
-    })),
-
-  updateAngleUnits: (newUnits: AngleUnits) =>
-    set((state) => ({
-      beamline: {
-        ...state.beamline,
-        angle: state.beamline.angle.to(newUnits),
-      },
-      userAngle: state.beamline.angle.to(newUnits).toNumber(),
-    })),
 
   updateCameraLength: (newLength: number | null) =>
     set((state) => ({

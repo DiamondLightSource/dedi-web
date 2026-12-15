@@ -42,11 +42,6 @@ export enum ReciprocalWavelengthUnits {
   angstroms = `angstrom^-1`,
 }
 
-export enum AngleUnits {
-  radians = "rad",
-  degrees = "deg",
-}
-
 /**
  * Narrows a mathjs arithmetic result back to a Unit.
  *
